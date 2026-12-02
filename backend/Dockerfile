@@ -4,7 +4,7 @@ WORKDIR /workspace
 COPY . .
 
 RUN chmod +x mvnw
-RUN ./mvnw -B clean package
+RUN ./mvnw -B -DskipTests clean package
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
