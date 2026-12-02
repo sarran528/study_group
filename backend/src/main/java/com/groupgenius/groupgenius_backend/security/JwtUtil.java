@@ -3,20 +3,28 @@ package com.groupgenius.groupgenius_backend.security;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.JwtParser;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.security.Key;
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
 @Component
 public class JwtUtil {
 
-    // Should ideally come from application.properties
-    private final String jwtSecret = "GroupGeniusSecretKeyForJWTWhichShouldBeLongEnough123!";
+    private final String jwtSecret;
     private final long jwtExpirationMs = 24 * 60 * 60 * 1000; // 24 hours
 
+    public JwtUtil(@Value("${jwt.secret:}") String jwtSecret) {
+        if (jwtSecret == null || jwtSecret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException("JWT_SECRET must contain at least 32 UTF-8 bytes");
+        }
+        this.jwtSecret = jwtSecret;
+    }
+
     private Key getSigningKey() {
-        return Keys.hmacShaKeyFor(jwtSecret.getBytes());
+        return Keys.hmacShaKeyFor(jwtSecret.getBytes(StandardCharsets.UTF_8));
     }
 
     // Generate token

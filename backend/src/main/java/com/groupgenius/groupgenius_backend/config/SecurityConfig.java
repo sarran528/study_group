@@ -34,7 +34,7 @@ public class SecurityConfig {
     @Value("${app.dev.origins:}")
     private String devOrigins;
 
-    @Value("${app.allow.dev.origins:true}")
+    @Value("${app.allow.dev.origins:false}")
     private boolean allowDevOrigins;
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
