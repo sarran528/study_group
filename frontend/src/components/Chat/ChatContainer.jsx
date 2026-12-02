@@ -4,9 +4,11 @@ import { Client } from "@stomp/stompjs";
 import MessageList from "./MessageList";
 import { API_ROOT } from '@/lib/api/base';
 
-// Resolve WebSocket URL from env, with robust fallbacks
-const WS_URL = (import.meta?.env?.VITE_WS_URL)
-  || `${API_ROOT}/ws-chat`;
+// SockJS takes an HTTP(S) endpoint and negotiates the WebSocket transport itself.
+const configuredSockJsUrl = import.meta?.env?.VITE_WS_URL?.trim();
+const SOCKJS_URL = (configuredSockJsUrl || `${API_ROOT}/ws-chat`)
+  .replace(/^wss:/i, "https:")
+  .replace(/^ws:/i, "http:");
 
 const TYPING_INDICATOR_TIMEOUT_MS = 3 * 1000;
 
@@ -143,7 +145,7 @@ const ChatContainer = forwardRef(({ groupId, username, userId, initialMessages =
     // create a new STOMP client for this group
     const client = new Client({
       // SockJS factory for browsers
-      webSocketFactory: () => new SockJS(WS_URL),
+      webSocketFactory: () => new SockJS(SOCKJS_URL),
       reconnectDelay: 5000,
       debug: (str) => {
         // keep debug minimal in console

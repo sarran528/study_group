@@ -9,6 +9,11 @@ lerna-debug.log*
 
 backup
 
+# Environment files
+.env
+.env.*
+!.env.example
+
 node_modules
 dist
 dist-ssr
