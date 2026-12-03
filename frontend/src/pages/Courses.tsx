@@ -28,6 +28,12 @@ import { Course, UserCourse, CourseSearchParams, CoursePeer, CourseStats, UserDa
 import { CourseCard } from '@/components/course/CourseCard';
 import { CourseSearch } from '@/components/course/CourseSearch';
 import { Pagination } from '@/components/course/Pagination';
+import {
+  CourseCardSkeleton,
+  CourseGridSkeleton,
+  CourseStatsSkeleton,
+} from '@/components/course/CourseSkeletons';
+import { useStaggeredReveal } from '@/hooks/useStaggeredReveal';
 import { useAuth } from '@/contexts/AuthContext';
 
 // Confirmation Dialog Component
@@ -96,7 +102,8 @@ export default function Courses() {
   const [enrolledCourses, setEnrolledCourses] = useState<UserCourse[]>([]);
   const [availableCourses, setAvailableCourses] = useState<Course[]>([]);
   const [searchParams, setSearchParams] = useState<CourseSearchParams>({ page: 0, size: 10 });
-  const [isLoading, setIsLoading] = useState(false);
+  const [enrolledLoading, setEnrolledLoading] = useState(true);
+  const [catalogLoading, setCatalogLoading] = useState(false);
   const [enrollingCourseId, setEnrollingCourseId] = useState<number | null>(null);
   const [droppingCourseId, setDroppingCourseId] = useState<number | null>(null);
   const [totalPages, setTotalPages] = useState(1);
@@ -117,24 +124,28 @@ export default function Courses() {
   const { toast } = useToast();
   const { user } = useAuth();
 
-  // Load user dashboard data when component mounts or active tab changes
+  // Loading hierarchy: enrolled courses are the primary content, so they load
+  // first. The catalog is only fetched when the user opens that tab.
+  const isLoading = activeTab === 'catalog' ? catalogLoading : enrolledLoading;
+  const visibleEnrolled = useStaggeredReveal(enrolledCourses.length);
+  const visibleCatalog = useStaggeredReveal(availableCourses.length);
+
   useEffect(() => {
-    if (user && activeTab === 'enrolled') {
+    if (user) {
       loadUserDashboard();
     }
-  }, [user, activeTab]);
+  }, [user]);
 
-  // Load available courses when catalog tab is active
   useEffect(() => {
-    if (activeTab === 'catalog') {
+    if (user && activeTab === 'catalog') {
       loadAvailableCourses();
     }
-  }, [activeTab, searchParams]);
+  }, [activeTab, searchParams, user]);
 
   const loadUserDashboard = async () => {
     if (!user) return;
-    
-    setIsLoading(true);
+
+    setEnrolledLoading(true);
     try {
       const dashboard: UserDashboardResponse = await userCourseApi.getUserDashboard(user.id);
       setEnrolledCourses(dashboard.enrolledCourses);
@@ -155,12 +166,12 @@ export default function Courses() {
         variant: "destructive",
       });
     } finally {
-      setIsLoading(false);
+      setEnrolledLoading(false);
     }
   };
 
   const loadAvailableCourses = async () => {
-    setIsLoading(true);
+    setCatalogLoading(true);
     try {
       let response;
       const params = {
@@ -169,7 +180,7 @@ export default function Courses() {
         sortBy: searchParams.sortBy,
         sortDirection: searchParams.sortDirection,
         userId: user?.id,
-      } as any;
+      };
 
       if (searchParams.query) {
         // courseService.searchCourses expects (query, {page,size,userId})
@@ -194,7 +205,7 @@ export default function Courses() {
         variant: "destructive",
       });
     } finally {
-      setIsLoading(false);
+      setCatalogLoading(false);
     }
   };
 
@@ -370,6 +381,9 @@ export default function Courses() {
 
       <div className="max-w-7xl mx-auto px-6 py-8">
         {/* Academic Summary Stats */}
+        {enrolledLoading ? (
+          <CourseStatsSkeleton />
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
           <Card className="bg-gradient-to-br from-white to-blue-50/50 border-0 shadow-lg">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -439,6 +453,7 @@ export default function Courses() {
             </CardContent>
           </Card>
         </div>
+        )}
 
         {/* Tabs and Controls */}
         <Card className="mb-8 bg-white/70 backdrop-blur-sm border-0 shadow-lg">
@@ -455,7 +470,7 @@ export default function Courses() {
                   }`}
                 >
                   <BookOpen className="w-4 h-4 mr-2" />
-                  My Courses ({enrolledCourses.length})
+                  My Courses ({enrolledLoading ? '…' : enrolledCourses.length})
                 </Button>
                 <Button
                   variant={activeTab === 'catalog' ? 'default' : 'ghost'}
@@ -506,18 +521,24 @@ export default function Courses() {
         {/* Course Content */}
         {activeTab === 'enrolled' ? (
           <div>
-            {enrolledCourses.length > 0 ? (
+            {enrolledLoading ? (
+              <CourseGridSkeleton count={3} />
+            ) : enrolledCourses.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                {enrolledCourses.map((course) => (
-                  <CourseCard
-                    key={course.id}
-                    course={course}
-                    variant="enrolled"
-                    onDrop={handleDropClick} // Changed to handleDropClick
-                    onViewPeers={handleViewPeers}
-                    isDropping={droppingCourseId === course.id}
-                  />
-                ))}
+                {enrolledCourses.map((course, index) =>
+                  index < visibleEnrolled ? (
+                    <CourseCard
+                      key={course.id}
+                      course={course}
+                      variant="enrolled"
+                      onDrop={handleDropClick} // Changed to handleDropClick
+                      onViewPeers={handleViewPeers}
+                      isDropping={droppingCourseId === course.id}
+                    />
+                  ) : (
+                    <CourseCardSkeleton key={`skeleton-${course.id}`} />
+                  )
+                )}
               </div>
             ) : (
               <div className="text-center py-16">
@@ -540,18 +561,24 @@ export default function Courses() {
           </div>
         ) : (
           <div>
-            {availableCourses.length > 0 ? (
+            {catalogLoading ? (
+              <CourseGridSkeleton count={searchParams.size || 6} />
+            ) : availableCourses.length > 0 ? (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                  {availableCourses.map((course) => (
-                    <CourseCard
-                      key={course.id}
-                      course={course}
-                      variant="catalog"
-                      onEnroll={handleEnroll}
-                      isEnrolling={enrollingCourseId === course.id}
-                    />
-                  ))}
+                  {availableCourses.map((course, index) =>
+                    index < visibleCatalog ? (
+                      <CourseCard
+                        key={course.id}
+                        course={course}
+                        variant="catalog"
+                        onEnroll={handleEnroll}
+                        isEnrolling={enrollingCourseId === course.id}
+                      />
+                    ) : (
+                      <CourseCardSkeleton key={`skeleton-${course.id}`} />
+                    )
+                  )}
                 </div>
                 
                 {/* Pagination */}
@@ -562,7 +589,7 @@ export default function Courses() {
                   totalElements={totalElements}
                   onPageChange={handlePageChange}
                   onPageSizeChange={handlePageSizeChange}
-                  isLoading={isLoading}
+                  isLoading={catalogLoading}
                 />
               </>
             ) : (

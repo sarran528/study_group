@@ -30,6 +30,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import ChatContainer from '@/components/Chat/ChatContainer';
 import { userCourseApi } from '@/services/courseService';
 import type { Course, CoursePeer, UserDashboardResponse } from '@/types/course';
+import {
+  CourseListSkeleton,
+  CourseRowSkeleton,
+  DashboardStatCardSkeleton,
+  PeerListSkeleton,
+  PeerRowSkeleton,
+} from '@/components/course/CourseSkeletons';
+import { useStaggeredReveal } from '@/hooks/useStaggeredReveal';
 
 type DashboardCourse = Course & { currentEnrollment?: number };
 type StatDetail = {
@@ -59,19 +67,9 @@ type StatCardConfig = {
 export default function Dashboard() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
-  
-  // Security check: Verify that the URL parameter matches the authenticated user
-  if (id && user && user.id.toString() !== id) {
-    return <Navigate to={`/dashboard/${user.id}`} replace />;
-  }
-  
-  // If no ID in URL but user is authenticated, redirect to dashboard with ID
-  if (!id && user) {
-    return <Navigate to={`/dashboard/${user.id}`} replace />;
-  }
 
   const [dashboardData, setDashboardData] = useState<UserDashboardResponse | null>(null);
-  const [dashboardLoading, setDashboardLoading] = useState(false);
+  const [dashboardLoading, setDashboardLoading] = useState(Boolean(user?.id));
   const [dashboardError, setDashboardError] = useState<string | null>(null);
   const [expandedCourseId, setExpandedCourseId] = useState<number | null>(null);
   const [expandedPeerId, setExpandedPeerId] = useState<number | null>(null);
@@ -103,6 +101,18 @@ export default function Dashboard() {
 
   const enrolledCourses: DashboardCourse[] = (dashboardData?.enrolledCourses ?? []) as DashboardCourse[];
   const suggestedPeers: CoursePeer[] = (dashboardData?.suggestedPeers ?? []) as CoursePeer[];
+  const visibleCourses = useStaggeredReveal(enrolledCourses.length);
+  const visiblePeers = useStaggeredReveal(suggestedPeers.length);
+
+  // Security check: Verify that the URL parameter matches the authenticated user
+  if (id && user && user.id.toString() !== id) {
+    return <Navigate to={`/dashboard/${user.id}`} replace />;
+  }
+
+  // If no ID in URL but user is authenticated, redirect to dashboard with ID
+  if (!id && user) {
+    return <Navigate to={`/dashboard/${user.id}`} replace />;
+  }
   const totalCourses = dashboardData?.totalCourses ?? 0;
   const totalPeers = dashboardData?.totalPeers ?? 0;
   const peersWithCommonCourses = suggestedPeers.filter(peer => (peer.commonCourses ?? 0) > 0).length;
@@ -253,9 +263,11 @@ export default function Dashboard() {
       <div className="max-w-7xl mx-auto px-6 py-8 pb-24 lg:pb-8">
         {/* Stats Overview */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          {statCards.map((card) => (
-            <StatCard key={card.title} {...card} />
-          ))}
+          {dashboardLoading
+            ? Array.from({ length: 4 }).map((_, index) => (
+                <DashboardStatCardSkeleton key={`stat-skeleton-${index}`} />
+              ))
+            : statCards.map((card) => <StatCard key={card.title} {...card} />)}
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -325,15 +337,17 @@ export default function Dashboard() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-3">
-                {dashboardLoading && (
-                  <div className="text-sm text-muted-foreground">Loading courses...</div>
-                )}
-                {!dashboardLoading && enrolledCourses.length === 0 && (
+                {dashboardLoading ? (
+                  <CourseListSkeleton count={3} />
+                ) : enrolledCourses.length === 0 ? (
                   <div className="text-sm text-muted-foreground">
                     You haven't enrolled in any courses yet. Visit the catalog to get started.
                   </div>
-                )}
-                {enrolledCourses.map((course, index) => {
+                ) : (
+                enrolledCourses.map((course, index) => {
+                  if (index >= visibleCourses) {
+                    return <CourseRowSkeleton key={`course-skeleton-${course.id}`} />;
+                  }
                   const isExpanded = expandedCourseId === course.id;
                   return (
                     <button
@@ -390,7 +404,8 @@ export default function Dashboard() {
                       </div>
                     </button>
                   );
-                })}
+                })
+                )}
                 <div className="pt-3 border-t">
                   <Button variant="outline" className="w-full gap-2" asChild>
                     <Link to="/courses">
@@ -462,13 +477,15 @@ export default function Dashboard() {
                 <CardDescription>Students with common courses</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
-                {dashboardLoading && (
-                  <div className="text-sm text-muted-foreground">Finding peers who share your courses...</div>
-                )}
-                {!dashboardLoading && suggestedPeers.length === 0 && (
+                {dashboardLoading ? (
+                  <PeerListSkeleton count={3} />
+                ) : suggestedPeers.length === 0 ? (
                   <div className="text-sm text-muted-foreground">No suggestions yet. Enroll in more courses to discover peers.</div>
-                )}
-                {suggestedPeers.map((peer) => {
+                ) : (
+                suggestedPeers.map((peer, index) => {
+                  if (index >= visiblePeers) {
+                    return <PeerRowSkeleton key={`peer-skeleton-${peer.id}`} />;
+                  }
                   const isExpanded = expandedPeerId === peer.id;
                   return (
                     <button
@@ -516,7 +533,8 @@ export default function Dashboard() {
                       </div>
                     </button>
                   );
-                })}
+                })
+                )}
               </CardContent>
             </Card>
 
@@ -552,7 +570,7 @@ function StatCard({
   } as const;
 
   const iconNode = React.isValidElement(icon)
-    ? React.cloneElement(icon, { className: 'w-5 h-5' })
+    ? React.cloneElement(icon as React.ReactElement<{ className?: string }>, { className: 'w-5 h-5' })
     : icon;
 
   return (
@@ -590,7 +608,7 @@ function StatCard({
                   {detail.icon ? (
                     <span className="w-7 h-7 rounded-full bg-card/70 flex items-center justify-center text-muted-foreground">
                       {React.isValidElement(detail.icon)
-                        ? React.cloneElement(detail.icon, { className: 'w-3.5 h-3.5' })
+                        ? React.cloneElement(detail.icon as React.ReactElement<{ className?: string }>, { className: 'w-3.5 h-3.5' })
                         : detail.icon}
                     </span>
                   ) : null}
