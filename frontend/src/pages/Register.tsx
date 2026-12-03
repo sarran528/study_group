@@ -36,7 +36,7 @@ export default function Register() {
     return { strength: 2, label: 'Weak' };
   };
 
-  const handleInputChange = (field: string, value: any) => {
+  const handleInputChange = (field: string, value: string | File | null) => {
     setFormData(prev => ({
       ...prev,
       [field]: value
@@ -121,7 +121,7 @@ export default function Register() {
       // Navigate to dashboard with user ID
       navigate(`/dashboard/${user.id}`);
       
-    } catch (error: any) {
+    } catch (error) {
       console.error('❌ Registration error:', error);
       
       toast({
@@ -153,6 +153,15 @@ export default function Register() {
           </CardHeader>
           
           <CardContent className="px-8 pb-8">
+            <div className="mb-6 rounded-lg border border-border/60 bg-muted/30 p-3 text-center space-y-1">
+              <p className="text-xs font-medium text-foreground">Test account</p>
+              <p className="text-xs text-muted-foreground">
+                Email: <span className="font-mono text-foreground">sarranm528@gmail.com</span>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Password: <span className="font-mono text-foreground">lkjh0987</span>
+              </p>
+            </div>
             <form onSubmit={handleSubmit} className="space-y-6">
               <div className="text-center mb-8">
                 <div className="relative inline-block">

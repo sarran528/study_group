@@ -54,7 +54,7 @@ export default function Login() {
       
       // Navigate to dashboard with user ID
       navigate(`/dashboard/${user.id}`);
-    } catch (error: any) {
+    } catch (error) {
       console.error('Login error:', error);
       
       let errorMessage = "Login failed. Please try again.";
@@ -195,11 +195,28 @@ export default function Login() {
                   </span>
                 </div>
 
-                {/* Demo credentials hint (optional) */}
-                <div className="text-center pt-4 border-t border-border/50">
+                {/* Test account */}
+                <div className="pt-4 border-t border-border/50 space-y-1">
+                  <p className="text-xs font-medium text-foreground">Test account</p>
                   <p className="text-xs text-muted-foreground">
-                    Demo: Use the credentials from your registration
+                    Email: <span className="font-mono text-foreground">sarranm528@gmail.com</span>
                   </p>
+                  <p className="text-xs text-muted-foreground">
+                    Password: <span className="font-mono text-foreground">lkjh0987</span>
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full mt-2"
+                    disabled={isLoading}
+                    onClick={() => {
+                      setEmail('sarranm528@gmail.com');
+                      setPassword('lkjh0987');
+                    }}
+                  >
+                    Use test account
+                  </Button>
                 </div>
               </form>
             </CardContent>
